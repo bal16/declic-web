@@ -109,6 +109,12 @@ jobs:
       - name: Test workspaces (unit, src/)
         run: bun run --filter "@declic/*" test
 
+      # Coverage runs here (not as a separate job): the workspace is
+      # already installed, and this step carries no env, so the gate
+      # stays hermetic via each suite's setupTestEnv() dummies.
+      - name: Coverage gate (honest, hermetic)
+        run: bun run coverage
+
       # Tolerant: api/worker define no `build` script (Bun runs src
       # directly, no emit). The `||` fallback stays until that changes;
       # typecheck/test/test:e2e fallbacks were removed (all workspaces

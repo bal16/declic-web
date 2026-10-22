@@ -301,10 +301,25 @@ Replace `worker` with `api` or `web` to target other apps.
 * Enforced at **release** (not per-PR CI). See
   [ADR-002](../adr/ADR-002-release-tagging.md) §2.
 * Bun caveat: coverage tracks **loaded files only** — a source file no
-  test imports is absent from the report (not 0%), so the gate can
-  pass while code is untested. Data-only modules picked up by a test
-  import (e.g. sample data validated against its schema) stay visible;
-  anything else needs a real test. See §11.
+  test imports is absent from the report (not 0%). The gate closes
+  this gap (Approach B, issue #30): it compares the `src/**/*.{ts,tsx}`
+  glob against the report's `SF` records and **fails on any file with
+  zero covering tests**, printing the missing list.
+* Satisfying the gate for a new file: add a unit test that imports it
+  (directly or transitively). Not counted as missing (single source:
+  `COVERAGE_EXCLUDES` in `scripts/check-coverage.ts`):
+  - co-located tests (`*.test.*`) — not source;
+  - `*.d.ts` — type declarations carry no runtime lines;
+  - `*.gen.ts` — generated (routeTree), covered by build existence;
+  - `src/main.ts` — untestable process bootstrap;
+  - `src/docs.ts` (api) — wiring covered by docs e2e, not unit;
+  - `*/routes/*` (web) — e2e-guarded routes (pages.e2e), not unit territory.
+* Each app's coverage suite spawns hermetically (repo env scrubbed, so
+  dummy-asserting tests never see real values) and apps are evaluated
+  independently — one crashing app never aborts the rest.
+* Data-only modules picked up by a test import (e.g. sample data
+  validated against its schema) stay visible; anything else needs a
+  real test. See §11.
 
 ## 11. Frontend testing (web)
 
