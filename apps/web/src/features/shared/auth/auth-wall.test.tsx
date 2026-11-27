@@ -20,23 +20,17 @@ void mock.module('@tanstack/react-router', () => ({
   useNavigate: () => () => {},
 }));
 
-let mockGoogleId = '';
-let mockGithubId = '';
-
-void mock.module('@/lib/env', () => ({
-  getGoogleClientId: () => mockGoogleId,
-  getGithubClientId: () => mockGithubId,
-}));
-
 import { AuthWall } from './auth-wall';
 
 describe('AuthWall Component Tests', () => {
   it('renders disabled banner and hides login link when both client IDs are empty', () => {
-    mockGoogleId = '';
-    mockGithubId = '';
-
     const { getByText, queryByRole, unmount } = render(
-      <AuthWall open={true} onOpenChange={() => {}} />,
+      <AuthWall
+        open={true}
+        onOpenChange={() => {}}
+        googleClientId=""
+        githubClientId=""
+      />,
     );
     const banner = getByText(/Login saat ini dinonaktifkan/i);
     expect(banner).toBeDefined();
@@ -47,11 +41,13 @@ describe('AuthWall Component Tests', () => {
   });
 
   it('renders login link and hides banner when at least one client ID is present', () => {
-    mockGoogleId = 'some-google-client-id';
-    mockGithubId = '';
-
     const { getByRole, queryByText, unmount } = render(
-      <AuthWall open={true} onOpenChange={() => {}} />,
+      <AuthWall
+        open={true}
+        onOpenChange={() => {}}
+        googleClientId="some-google-client-id"
+        githubClientId=""
+      />,
     );
     const loginLink = getByRole('button', { name: /Masuk/i });
     expect(loginLink).toBeDefined();

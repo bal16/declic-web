@@ -1,15 +1,6 @@
 import { mock } from 'bun:test';
 
-let mockGoogleId = '';
-let mockGithubId = '';
 const socialCalls: Array<{ provider: string; callbackURL: string }> = [];
-
-void mock.module('@/lib/env', () => ({
-  getApiUrl: () => 'http://localhost:3001',
-  getBetterAuthUrl: () => 'http://localhost:3001',
-  getGoogleClientId: () => mockGoogleId,
-  getGithubClientId: () => mockGithubId,
-}));
 
 void mock.module('./client', () => ({
   authClient: {
@@ -33,10 +24,12 @@ describe('LoginForm', () => {
     socialCalls.length = 0;
   });
   it('renders enabled provider buttons when client IDs are present', () => {
-    mockGoogleId = 'some-google-client-id';
-    mockGithubId = 'some-github-client-id';
-
-    const { getByRole, queryByText, unmount } = render(<LoginForm />);
+    const { getByRole, queryByText, unmount } = render(
+      <LoginForm
+        googleClientId="some-google-client-id"
+        githubClientId="some-github-client-id"
+      />,
+    );
     try {
       const google = getByRole('button', { name: /Google/i });
       const github = getByRole('button', { name: /GitHub/i });
@@ -60,10 +53,9 @@ describe('LoginForm', () => {
   });
 
   it('renders disabled buttons and the banner when client IDs are empty', () => {
-    mockGoogleId = '';
-    mockGithubId = '';
-
-    const { getByRole, getByText, unmount } = render(<LoginForm />);
+    const { getByRole, getByText, unmount } = render(
+      <LoginForm googleClientId="" githubClientId="" />,
+    );
     try {
       const google = getByRole('button', {
         name: /Google/i,

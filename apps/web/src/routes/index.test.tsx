@@ -1,13 +1,9 @@
-import { mock } from 'bun:test';
-
-void mock.module('@/lib/env', () => ({
-  getApiUrl: () => 'http://localhost:3001',
-}));
-
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { cleanup, render } from '@testing-library/react';
 import type { ComponentType } from 'react';
+
+import { getApiUrl } from '@/lib/env';
 
 import { Route } from './index';
 
@@ -21,6 +17,8 @@ describe('home route', () => {
     const { getByText } = render(<Component />);
     expect(getByText('Dclic')).not.toBeNull();
     expect(getByText(/Momen yang diabadikan/)).not.toBeNull();
-    expect(getByText(/http:\/\/localhost:3001/)).not.toBeNull();
+    // Assert against the resolver, not a hardcoded value: the env module
+    // must never be mocked (process-global in Bun — see testing.md §11).
+    expect(getByText(`API: ${getApiUrl()}`)).not.toBeNull();
   });
 });

@@ -348,7 +348,14 @@ web-specific; tiers, naming, and doubles conventions above still apply.
 * No mutable module-level state in tested code — tests must be
   order-independent.
 * `mock.module()` is **process-global**: one mock style per module
-  across the whole suite, or files bleed into each other.
+  across the whole suite, or files bleed into each other. Bun loads
+  test files in filesystem order, so the bleed is **order-dependent**
+  — it can pass locally and fail in CI (or the reverse).
+* Never `mock.module('@/lib/env')`. It has its own unit test
+  (`src/lib/env.test.ts`), and a global mock makes that test assert
+  against the double. Inject values through props instead —
+  `LoginForm` and `AuthWall` accept `googleClientId` /
+  `githubClientId`.
 
 ### Mocking boundaries
 

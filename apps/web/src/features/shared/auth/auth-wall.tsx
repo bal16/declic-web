@@ -15,11 +15,20 @@ import { t } from '@/lib/i18n/id';
 interface AuthWallProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Injected by tests. Defaults to the build-time VITE_* values so call
+  // sites stay unchanged; never mock '@/lib/env' (process-global in Bun).
+  googleClientId?: string;
+  githubClientId?: string;
 }
 
-export function AuthWall({ open, onOpenChange }: AuthWallProps) {
-  const googleId = getGoogleClientId();
-  const githubId = getGithubClientId();
+export function AuthWall({
+  open,
+  onOpenChange,
+  googleClientId,
+  githubClientId,
+}: AuthWallProps) {
+  const googleId = googleClientId ?? getGoogleClientId();
+  const githubId = githubClientId ?? getGithubClientId();
 
   const navigate = useNavigate();
   const isLoginEnabled = Boolean(googleId || githubId);

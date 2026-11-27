@@ -4,9 +4,19 @@ import { t } from '@/lib/i18n/id';
 
 import { authClient } from './client';
 
-export function LoginForm() {
-  const googleId = getGoogleClientId();
-  const githubId = getGithubClientId();
+interface LoginFormProps {
+  // Injected by tests. Defaults to the build-time VITE_* values so call
+  // sites stay unchanged; never mock '@/lib/env' (process-global in Bun).
+  googleClientId?: string;
+  githubClientId?: string;
+}
+
+export function LoginForm({
+  googleClientId,
+  githubClientId,
+}: LoginFormProps = {}) {
+  const googleId = googleClientId ?? getGoogleClientId();
+  const githubId = githubClientId ?? getGithubClientId();
 
   const isBothDisabled = !googleId && !githubId;
   const handleSocialLogin = (provider: 'google' | 'github') => {
