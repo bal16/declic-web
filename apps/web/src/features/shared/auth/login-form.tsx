@@ -11,6 +11,27 @@ interface LoginFormProps {
   githubClientId?: string;
 }
 
+/** Resolves a same-origin callback URL for Better Auth OAuth redirects. */
+export function getCallbackUrl(
+  path = '/',
+  origin: string | null = typeof window !== 'undefined'
+    ? (window.location?.origin ?? null)
+    : null,
+): string {
+  if (typeof origin === 'string' && origin.startsWith('http')) {
+    try {
+      const url = new URL(path, origin);
+      if (url.origin === origin) {
+        return url.toString();
+      }
+    } catch {
+      // Invalid URL syntax falls back to same-origin root below.
+    }
+    return new URL('/', origin).toString();
+  }
+  return path;
+}
+
 export function LoginForm({
   googleClientId,
   githubClientId,
@@ -24,7 +45,7 @@ export function LoginForm({
     // failures via a follow-up (login error UI is tracked separately).
     void authClient.signIn.social({
       provider,
-      callbackURL: '/',
+      callbackURL: getCallbackUrl('/'),
     });
   };
 

@@ -5,15 +5,22 @@ let hookState: {
   isPending: boolean;
 } = { data: null, isPending: false };
 
+const getSessionMock = mock((_options?: unknown) =>
+  Promise.resolve({ data: null }),
+);
+
 void mock.module('./client', () => ({
-  authClient: { useSession: () => hookState },
+  authClient: {
+    useSession: () => hookState,
+    getSession: getSessionMock,
+  },
 }));
 
 import { describe, expect, it } from 'bun:test';
 
 import { renderHook } from '@testing-library/react';
 
-import { useSessionRole } from './session';
+import { getSession, useSessionRole } from './session';
 
 describe('UseSessionRole', () => {
   it('returns undefined while loading', () => {
@@ -42,5 +49,30 @@ describe('UseSessionRole', () => {
 
     const { result } = renderHook(() => useSessionRole());
     expect(result.current).toBeNull();
+  });
+});
+
+describe('getSession', () => {
+  it('forwards the cookie header when present', async () => {
+    getSessionMock.mockClear();
+
+    await getSession(() => 'better-auth.session_token=abc');
+    expect(getSessionMock).toHaveBeenCalledWith({
+      fetchOptions: { headers: { cookie: 'better-auth.session_token=abc' } },
+    });
+  });
+
+  it('calls authClient.getSession without fetchOptions when no cookie is present', async () => {
+    getSessionMock.mockClear();
+
+    await getSession(() => undefined);
+    expect(getSessionMock).toHaveBeenCalledWith();
+  });
+
+  it('falls back cleanly outside a TanStack Start request', async () => {
+    getSessionMock.mockClear();
+
+    await getSession();
+    expect(getSessionMock).toHaveBeenCalledWith();
   });
 });

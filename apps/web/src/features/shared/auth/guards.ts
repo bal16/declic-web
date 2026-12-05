@@ -1,8 +1,7 @@
 import { roleSchema } from '@declic/contracts';
 import { redirect } from '@tanstack/react-router';
 
-import { authClient } from './client';
-import { type Role } from './session';
+import { getSession, type Role } from './session';
 
 export const STAFF_ROLES: Role[] = ['CURATOR', 'ADMIN'];
 export const PHOTOGRAPHER_ROLES: Role[] = ['PHOTOGRAPHER', 'ADMIN'];
@@ -10,7 +9,7 @@ export const ADMIN_ONLY: Role[] = ['ADMIN'];
 
 async function fetchRole(): Promise<Role | null> {
   try {
-    const { data } = await authClient.getSession();
+    const { data } = await getSession();
     if (!data?.user) return null;
     const parsed = roleSchema.safeParse((data.user as { role?: unknown }).role);
     return parsed.success ? parsed.data : null;

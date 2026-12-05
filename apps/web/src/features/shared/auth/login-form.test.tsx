@@ -17,7 +17,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 
 import { fireEvent, render } from '@testing-library/react';
 
-import { LoginForm } from './login-form';
+import { LoginForm, getCallbackUrl } from './login-form';
 
 describe('LoginForm', () => {
   beforeEach(() => {
@@ -44,8 +44,8 @@ describe('LoginForm', () => {
       fireEvent.click(google);
       fireEvent.click(github);
       expect(socialCalls).toEqual([
-        { provider: 'google', callbackURL: '/' },
-        { provider: 'github', callbackURL: '/' },
+        { provider: 'google', callbackURL: 'http://localhost:3000/' },
+        { provider: 'github', callbackURL: 'http://localhost:3000/' },
       ]);
     } finally {
       unmount();
@@ -71,5 +71,25 @@ describe('LoginForm', () => {
     } finally {
       unmount();
     }
+  });
+});
+
+describe('getCallbackUrl', () => {
+  it('resolves same-origin relative paths against window.location.origin', () => {
+    expect(getCallbackUrl('/dashboard')).toBe(
+      'http://localhost:3000/dashboard',
+    );
+  });
+
+  it('falls back to same-origin root for external or protocol-relative paths', () => {
+    expect(getCallbackUrl('//evil.com')).toBe('http://localhost:3000/');
+    expect(getCallbackUrl('https://evil.com/steal')).toBe(
+      'http://localhost:3000/',
+    );
+  });
+
+  it('returns the raw path when origin is missing or non-HTTP', () => {
+    expect(getCallbackUrl('/dashboard', null)).toBe('/dashboard');
+    expect(getCallbackUrl('/dashboard', 'null')).toBe('/dashboard');
   });
 });

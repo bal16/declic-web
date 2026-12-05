@@ -4,6 +4,7 @@ import { NativeLogger } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
 
 import { AppModule } from './app.module';
+import { parseAllowedOrigins } from './common/origins';
 import { setupDocs } from './docs';
 
 async function bootstrap(): Promise<void> {
@@ -13,6 +14,10 @@ async function bootstrap(): Promise<void> {
     bodyParser: false,
   });
   app.enableShutdownHooks();
+  app.enableCors({
+    origin: parseAllowedOrigins(),
+    credentials: true,
+  });
   const logger = app.get(NativeLogger);
   app.useLogger(logger);
   // All PRD endpoints live under /api; the liveness probe stays at /health.

@@ -10,6 +10,8 @@ import {
 import { betterAuth } from 'better-auth';
 import { bearer } from 'better-auth/plugins';
 
+import { parseAllowedOrigins } from '../../common/origins';
+
 export function createAuth(db: Db = createDb()) {
   return betterAuth({
     database: drizzleAdapter(db, {
@@ -26,10 +28,7 @@ export function createAuth(db: Db = createDb()) {
         role: { type: 'string', defaultValue: 'VIEWER', required: true },
       },
     },
-    trustedOrigins: (process.env.APP_URL ?? 'http://localhost:3000')
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    trustedOrigins: parseAllowedOrigins(),
     plugins: [bearer()],
     socialProviders: {
       google: {
