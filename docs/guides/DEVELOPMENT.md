@@ -82,10 +82,10 @@ declic/                              # bal16/declic (private monorepo)
 │   ├── settings.json                # oxc formatter/linter on save; eslint+prettier disabled
 │   └── extensions.json              # recommends oxc, tailwind, markdownlint, editorconfig
 └── docs/
-    ├── adr/                         # ADR-001…ADR-008 (mirror, release, zod, pino, boundaries, branch protection, aliases, docs-reorg)
-    ├── guides/DEVELOPMENT.md          # this file
+    ├── adr/                         # ADR-001…ADR-010 (mirror, release, zod, pino, boundaries, branch protection, aliases, docs-reorg, nested-rbac, s3-backends)
+    ├── guides/                      # DEVELOPMENT.md (this file), backend.md, frontend.md, testing.md, DESIGN.md
     ├── README.md                    # docs map of content
-    ├── specs/                       # PRD.md / PRD-API.md / PRD-FE.md / PRD-Worker.md / contracts.md
+    ├── specs/                       # PRD.md / PRD-API.md / PRD-FE.md / PRD-UI.md / PRD-Worker.md / contracts.md
     ├── features/                    # 1 file per feature + README index (acceptance specs)
     ├── data/                        # db-schema.md / seeds.md / seed.ts
     ├── ops/                         # docker-compose.md / docker-compose.yml (spec) / env.md
@@ -305,7 +305,7 @@ cd /tmp/declic-web && bun install && bun run build
 
 ## 8. Release (tag-driven, deploy deferred)
 
-Full scheme: `adr/ADR-002-release-tagging.md`. Summary:
+Full scheme: [ADR-002](../adr/ADR-002-release-tagging.md). Summary:
 
 * One tag `vX.Y.Z` releases all apps; pre-releases rc-only (`v0.3.0-rc.N`); no snapshot tags (registry-only `:main-<sha>` later); MAJOR `0` until the first exhibition. Tags always annotated, never moved.
 * `release.yml` (trigger `push` on `tags: ['v*']` + manual dry-run): full gates on the tagged tree (typecheck, unit, build, e2e, **coverage ≥90% lines per app**, lint, format check, leak-guard) → GHCR images (`:vX.Y.Z`, plus `:latest` on finals only, never on rc) → GitHub Release (auto-prerelease on `-rc`).
@@ -373,8 +373,8 @@ From [PRD](../specs/PRD.md) §8.5: web and API must share one registrable domain
 
 ## Cross references
 
-* Repo decision and trade-offs: `adr/ADR-001-monorepo-mirror.md`
-* Release/tag decision, limits analysis: `adr/ADR-002-release-tagging.md`
+* Repo decision and trade-offs: [ADR-001](../adr/ADR-001-monorepo-mirror.md)
+* Release/tag decision, limits analysis: [ADR-002](../adr/ADR-002-release-tagging.md)
 * Release workflow + coverage gate: `../../.github/workflows/release.yml`, `../../scripts/check-coverage.ts`
 * Product vision and lifecycle: [PRD](../specs/PRD.md)
 * API and worker specs: [PRD-API](../specs/PRD-API.md), [PRD-Worker](../specs/PRD-Worker.md), [PRD-FE](../specs/PRD-FE.md)

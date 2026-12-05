@@ -9,7 +9,7 @@ updated: 2026-09-10
 **Status:** Draft.
 **Target reader:** cheap LLM / model. No prior context needed. Everything UI needs is in this file.
 **Language rule:** structure in English, all user-facing copy in Indonesian (verbatim).
-**Stack (fixed):** TanStack Start + TypeScript + Tailwind CSS v4 + shadcn-style components on Base UI primitives + TanStack Query. Dark-first. No light theme in v1.
+**Stack (fixed):** TanStack Start + TypeScript + Tailwind CSS v4 + shadcn-style components on Base UI primitives + TanStack Query. Dark-first with user override (`ModeToggle` Light/Dark/System; defaults to `<html class="dark">`).
 
 ## 0. How To Read (rules for LLM)
 
@@ -39,7 +39,7 @@ Work statuses: `PROCESSING`, `PENDING`, `APPROVED`, `REJECTED`, `FAILED_PROCESSI
 |---|---|---|---|---|
 | `/` | Everyone (anon ok) | Public. Login only required for like/comment actions. | Latest exhibition (`LIVE`, fallback latest `ARCHIVED`) + its works list. Header: title, poster, start/end date, location. | If no `LIVE`/`ARCHIVED`, show empty-state (see §6). If latest is `ARCHIVED`, show archived banner. Sort: `Curated` default, `Most Liked`, `Recent`. Search by title/photographer (debounce 300ms). Optional `SINGLE`/`SERIES` pills. Infinite scroll. |
 | `/archive` | Everyone | Public. | List of `ARCHIVED` exhibitions ordered by start date DESC. Card: poster + title + date. | Click goes to `/exhibition/$slug`. |
-| `/exhibition/$slug` | Everyone | Public. | One exhibition by slug + its works. Same grid as `/` but header is that exhibition. | `DRAFT` slug = 404 for non-admin. `PRE_EVENT` slug = 200 with metadata but empty works grid ("coming soon"). `ARCHIVED` = banner + frozen engagement. |
+| `/exhibition/$slug` | Everyone | Public. | One exhibition by slug + its works. Same grid as `/` but header is that exhibition. | `DRAFT` slug = 404 for non-admin. `PRE_EVENT` slug = 200 with metadata but empty works grid (`"Pameran akan segera hadir."`). `ARCHIVED` = banner + frozen engagement. |
 | `/post/$postId` | Everyone | Public. Login wall for like/comment. | One work: all frames ordered by `item_order`, title, caption, photographer, likesCount, comments, per-frame EXIF. Breadcrumb back to exhibition. | Alias `/photo/$postId` redirects here. SSR + shareable. Withdrawn or `UNPUBLISHED` = 404 page `"Karya tidak ditemukan."`. |
 | Lightbox modal over gallery (same URL as `/post/$postId`, masked) | Everyone | Public. | Same as detail, in modal. | Click card = open modal, URL bar keeps gallery URL. Refresh/share = full detail page. `Esc` or swipe up/down closes. |
 | `/og/$postId` | Server only (social crawler) | None. | Renders PNG preview: cover frame + title + photographer + `SERIES • N` badge + UKM CLIC UNNES branding. | No UI. Server route only. |
@@ -52,7 +52,7 @@ Work statuses: `PROCESSING`, `PENDING`, `APPROVED`, `REJECTED`, `FAILED_PROCESSI
 | `/moderation` | `ADMIN`, `CURATOR` | Session + role. | Queue of works per exhibition filter. SERIES shows cover + frame strip. Buttons: Approve, Reject (reason required). | Whole work moderated as one unit. No per-frame approve. Revisi visual via Reject + reason. See §5.3. |
 | `/curate` | `ADMIN`, `CURATOR` | Session + role. Disabled if exhibition `ARCHIVED`. | Canvas of works in curated order. Desktop/tablet: drag-drop grid. Mobile: ordered list with Move Up / Move Down + position number input. | Orders works only, not frames inside a series. Optimistic reorder + toast. See §5.3. |
 | `/comments` | `ADMIN`, `CURATOR` | Session + role. | Flat comment list per exhibition. Toggle hide per comment. | v1 is flat list. No nested UI. |
-| `/users` | `ADMIN` | Session + `ADMIN`. Own row dropdown disabled. | Searchable table: search name/email, role filter, per-row role dropdown (`VIEWER`/`PHOTOGRAPHER`/`CURATOR`/`ADMIN`), bulk-select promote. | Self change blocked with tooltip `"You cannot change your own role"`. Last-admin demote shows 409 error. |
+| `/users` | `ADMIN` | Session + `ADMIN`. Own row dropdown disabled. | Searchable table: search name/email, role filter, per-row role dropdown (`VIEWER`/`PHOTOGRAPHER`/`CURATOR`/`ADMIN`), bulk-select promote. | Self change blocked with tooltip `"Anda tidak dapat mengubah role Anda sendiri."`. Last-admin demote shows 409 error. |
 | `/settings` | `ADMIN` | Session + `ADMIN`. | Three toggles: `series_enabled`, `threaded_comments_enabled`, `comments_enabled`. One number input: `max_series_size` (1-20). Link to audit trail. | Banner preview for `maintenance_mode`. See §7. |
 
 ## 3. Design Tokens (copy-paste, normative)
@@ -213,20 +213,20 @@ Settings (minimal):
 | Situation | UI | Copy (id, exact) |
 |---|---|---|
 | No `LIVE` (only `DRAFT`/`PRE_EVENT`) | empty-state grid | `"Pameran berikutnya sedang disiapkan."` |
+| `PRE_EVENT` exhibition detail (`/exhibition/$slug`) | empty-state grid | `"Pameran akan segera hadir."` |
 | Gallery search no hit | empty-state grid | `"Tidak ada karya yang cocok."` |
 | Flag off (`series_enabled`, `comments_enabled`) | hidden control / disabled + frozen tooltip | `"Sementara dinonaktifkan"` |
-| `ARCHIVED` actions (upload/like-create/comment/reorder) | disabled + tooltip/banner | `"Pameran telah diarsip — hanya lihat"` |
+| `ARCHIVED` actions (upload/like-create/comment/reorder) & banner | disabled + tooltip / top banner over grid | `"Pameran telah diarsip — hanya lihat"` (unlike stays enabled) |
 | Upload failure (per frame) | inline error per file + toast | from `details` field errors |
 | Login disabled (no OAuth configured) | disabled provider buttons + banner; Auth Wall shows same banner | `"Login saat ini dinonaktifkan — hanya lihat"` |
 | `maintenance_mode=true` | top banner on all routes (blocks nothing in v1) | `"Pemeliharaan terjadwal — hanya lihat"` |
 | 404 work (incl. withdrawn, `UNPUBLISHED`) | not-found page | `"Karya tidak ditemukan."` |
-| Withdraw confirm | confirm dialog | `"Withdrawn works cannot be restored"` (keep English in dialog, no undo) |
-| `ARCHIVED` gallery banner (long form) | top banner over grid | `"This exhibition is archived — browsing only"` + disable like/comment creation (unlike stays enabled) |
-| Upload into `ARCHIVED` | disabled form + toast | `"Exhibition has been archived, new uploads are closed"` |
-| SERIES attempt with flag off | hidden toggle + toast | `"SERIES creation is temporarily disabled"` |
-| Dashboard `ARCHIVED` filter | disabled actions + tooltip | `"Archived — read only"` |
-| Self role change | disabled dropdown + tooltip | `"You cannot change your own role"` |
-| Provider button disabled | disabled button + tooltip | `"Login with <provider> is not configured"` |
+| Withdraw confirm | confirm dialog | `"Karya yang ditarik tidak dapat dipulihkan."` |
+| Upload into `ARCHIVED` | disabled form + toast | `"Pameran telah diarsipkan, unggahan baru ditutup."` |
+| SERIES attempt with flag off | hidden toggle + toast | `"Pembuatan karya seri sementara dinonaktifkan."` |
+| Dashboard `ARCHIVED` filter | disabled actions + tooltip | `"Diarsipkan — hanya baca"` |
+| Self role change | disabled dropdown + tooltip | `"Anda tidak dapat mengubah role Anda sendiri."` |
+| Provider button disabled | disabled button + tooltip | `"Login dengan penyedia ini belum dikonfigurasi."` |
 
 API wire messages stay English codes. Only the table above is user-facing Indonesian.
 
@@ -303,7 +303,7 @@ Performance targets:
 - Exhibition delete, scheduled auto-`LIVE`, per-exhibition size limits, scheduled publishing, bulk approve, comment edit history, audit retention/rotation, orphan storage GC, restore/un-withdraw, tombstones.
 - Invite-token onboarding, forced session revoke, role request flow, per-exhibition roles.
 - `maintenance_mode` enforcement (banner-only in v1), worker flag consumption, `likes_enabled` flag.
-- Light theme, i18n library, framework image optimizer.
+- i18n library, framework image optimizer.
 
 ## 10. Acceptance Checklist
 

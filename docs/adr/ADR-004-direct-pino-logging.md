@@ -4,16 +4,18 @@ aliases:
 tags:
   - declic
   - adr
-status: accepted
-updated: 2026-09-04
+status: superseded
+updated: 2026-11-27
 ---
-# ADR-004: Structured Logging via Direct Pino (No nestjs-pino on Bun)
+# ADR-004: Structured Logging via Direct Pino (Superseded by `nestjs-pino`)
 
-**Status:** Accepted
-**Date:** 2026-09-04
+**Status:** Superseded by `nestjs-pino@5.3.1` (`NativeLogger`) in `apps/api` and `apps/worker`
+**Date:** 2026-09-04 (Superseded 2026-10)
 **Org:** bal16
 **Deciders:** repo owner
-**Related:** [PRD-Worker](../specs/PRD-Worker.md) §4.3, `../../apps/api/src/logger.ts`, `../../apps/worker/src/logger.ts`
+**Related:** [PRD-Worker](../specs/PRD-Worker.md) §4.3, `../../apps/api/src/app.module.ts`, `../../apps/worker/src/worker.module.ts`
+
+> **Update (2026-10):** `nestjs-pino@5.3.1` with `NativeLogger` was subsequently verified to boot cleanly on Bun + NestJS 12 and adopted across both `apps/api` and `apps/worker` (`LoggerModule.forRoot`). The standalone `logger.ts` files described below were removed. The historical decision record is preserved below for context.
 
 ---
 

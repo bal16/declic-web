@@ -40,7 +40,7 @@ Use a **private monorepo as the single source of truth** plus **automatic read-o
 | Repo | Visibility | Content (mirror = C1 slice) | Deploy target |
 |---|---|---|---|
 | `bal16/declic` | Private | Full monorepo (dev happens here) | CI + mirror fan-out |
-| `bal16/declic-web` | Public | `apps/web` + `packages/*` slice + build manifest | Vercel |
+| `bal16/declic-web` | Public | `apps/web` + `packages/*` slice + build manifest | TBD (container / Nitro server; see §7) |
 | `bal16/declic-api` | Private | `apps/api` + `packages/*` slice + build manifest | Docker / long-running host |
 | `bal16/declic-worker` | Private | `apps/worker` + `packages/*` slice + build manifest | Docker / long-running host |
 
