@@ -12,6 +12,7 @@ async function bootstrap(): Promise<void> {
     bufferLogs: true,
     bodyParser: false,
   });
+  app.enableShutdownHooks();
   const logger = app.get(NativeLogger);
   app.useLogger(logger);
   // All PRD endpoints live under /api; the liveness probe stays at /health.

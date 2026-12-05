@@ -26,6 +26,8 @@ WORKDIR /srv/declic/apps/web
 # prod-like runs, staging/deploy export real values before building.
 ARG VITE_API_URL=http://localhost:3001
 ARG VITE_BETTER_AUTH_URL=http://localhost:3001
+ARG VITE_GOOGLE_CLIENT_ID=""
+ARG VITE_GITHUB_CLIENT_ID=""
 RUN bun run build
 
 FROM docker.io/oven/bun:1.4.2 AS runner

@@ -26,9 +26,10 @@ export function createAuth(db: Db = createDb()) {
         role: { type: 'string', defaultValue: 'VIEWER', required: true },
       },
     },
-    trustedOrigins: [
-      process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
-    ],
+    trustedOrigins: (process.env.APP_URL ?? 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
     plugins: [bearer()],
     socialProviders: {
       google: {
