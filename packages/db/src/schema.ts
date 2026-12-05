@@ -149,7 +149,13 @@ export const photoDerivatives = pgTable(
     height: integer('height').notNull(),
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
   },
-  (t) => [index('photo_derivatives_photo_item_id_idx').on(t.photoItemId)],
+  (t) => [
+    uniqueIndex('photo_derivatives_item_variant_unique').on(
+      t.photoItemId,
+      t.variant,
+    ),
+    index('photo_derivatives_photo_item_id_idx').on(t.photoItemId),
+  ],
 );
 
 export const jobLogs = pgTable(
@@ -267,3 +273,29 @@ export const verification = pgTable('verification', {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+export const adminAuditLogs = pgTable(
+  'admin_audit_logs',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    adminId: text('admin_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    action: varchar('action', { length: 100 }).notNull(),
+    targetType: varchar('target_type', { length: 50 }),
+    targetId: text('target_id'),
+    payload: jsonb('payload'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('admin_audit_logs_action_created_at_idx').on(t.action, t.createdAt),
+    index('admin_audit_logs_target_id_created_at_idx').on(
+      t.targetId,
+      t.createdAt,
+    ),
+  ],
+);

@@ -98,6 +98,7 @@ const auditActionSchema = z.enum([
   'post.moderate',
   'post.withdraw',
   'post.retry',
+  'curation.reorder',
   'comment.hide',
   'exhibition.phase_change',
   'feature_flag.toggle',
@@ -106,8 +107,8 @@ const auditActionSchema = z.enum([
 ]);
 ```
 
-Envelope: `{ action, adminId, targetId, payload }`
-(`adminId: null` for cron). The class + listener live in the api
+Envelope: `{ action, adminId, targetType, targetId, payload }`
+(`adminId: null` for cron; `post.retry` is emitted only when triggered by `ADMIN`, while photographer-triggered retries are recorded in `job_logs`). The class + listener live in the api
 `audit` module; web only renders the names returned by
 `GET /api/admin/audit-logs`. Emitter list:
 [curation-moderation](../features/curation-moderation.md) §5.
@@ -125,11 +126,11 @@ owner only). Rule source: [series-upload](../features/series-upload.md)
 
 | Contract (§) | Producer | Consumer(s) | Status |
 |---|---|---|---|
-| Cursor (2) | api endpoints | web lists, curator tools | spec-only |
-| Error envelope (4) | api | web (branches on `code`) | spec-only |
-| Queue payload (3) | api `queue` facade | worker consumer | spec-only |
-| Roles (5) | `users` module | guards, web | spec-only (+ `examples/` demo) |
-| Audit actions (6) | 7 emitters | `audit` module, web timeline | spec-only |
+| Cursor (2) | api endpoints | web lists, curator tools | implemented (`packages/contracts/src/cursor.ts`) |
+| Error envelope (4) | api | web (branches on `code`) | implemented (`packages/contracts/src/errors.ts`) |
+| Queue payload (3) | api `queue` facade | worker consumer | implemented (`packages/contracts/src/queue.ts`) |
+| Roles (5) | `users` module | guards, web | implemented (`packages/contracts/src/roles.ts`) |
+| Audit actions (6) | 9 actions | `audit` module, web timeline | implemented (`packages/contracts/src/audit.ts`) |
 | Casing (1), derived signal (7) | — | all | rule, no code |
 
 ---

@@ -193,8 +193,9 @@ Unique: `(post_id, item_order)`. Index: `post_id`.
 |---|---|---|---|
 | `id` | `text` | PK, `cuid2` (app-generated) | Log ID |
 | `admin_id` | `uuid` / `text` | FK → `users.id`, ON DELETE SET NULL, NULLABLE | Acting admin (`NULL` for cron, e.g. `exhibition.phase_change` via scheduler) |
-| `action` | `varchar(100)` | NOT NULL | e.g. `post.moderate`, `post.withdraw`, `curation.reorder`, `comment.hide`, `feature_flag.toggle` |
-| `target_id` | `text` | NULLABLE | Target work/comment ID (`cuid2`) |
+| `action` | `varchar(100)` | NOT NULL | e.g. `post.moderate`, `post.withdraw`, `post.retry` (when triggered by `ADMIN`), `curation.reorder`, `comment.hide`, `feature_flag.toggle` |
+| `target_type` | `varchar(50)` | NULLABLE | Entity type (`post`, `comment`, `exhibition`, `user`, `feature_flag`, `site_settings`) |
+| `target_id` | `text` | NULLABLE | Target entity ID (`cuid2`, Better Auth user ID, flag key, or `'1'`) |
 | `payload` | `jsonb` | NULLABLE | Snapshot of change |
 | `created_at` | `timestamp` | DEFAULT `now()` | Time |
 
@@ -285,6 +286,7 @@ GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 | Public Gallery (`GET /api/exhibitions`, `GET /api/posts`) | Allowed | Allowed | Allowed | Allowed | Allowed |
 | Interactions (`POST /api/posts/:id/like`, `POST /api/posts/:id/comments`) | Blocked | Authenticated (blocked when exhibition `ARCHIVED`) | Authenticated (blocked when `ARCHIVED`) | Authenticated (blocked when `ARCHIVED`) | Authenticated (blocked when `ARCHIVED`) |
 | Upload (`POST /api/posts/upload-url`, `POST /api/posts`) | Blocked | Blocked | Allowed (only exhibition `PRE_EVENT`/`LIVE` + `series_enabled` flag) | Blocked | Allowed |
+| Retry Failed Work (`POST /api/posts/:id/retry`) | Blocked | Blocked | Allowed (owner only, `FAILED_PROCESSING`, `deletedAt IS NULL`) | Blocked | Allowed (all `FAILED_PROCESSING`, logs `post.retry` audit) |
 | Exhibitions (`POST /api/exhibitions`, `PATCH /api/admin/exhibitions/:id`) | Blocked | Blocked | Blocked | Blocked | Allowed |
 | Contributor Dashboard (`GET /api/posts/mine`) | Blocked | Blocked | Own Data Only | Blocked | All Data |
 | Moderation (`PATCH /api/admin/posts/:id/moderate`) | Blocked | Blocked | Blocked | Allowed | Allowed |

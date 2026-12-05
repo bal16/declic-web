@@ -89,11 +89,15 @@ cross-module event is audit:
 
 | Event | Emitter | Listener | Effect |
 |---|---|---|---|
-| `AuditRequestedEvent { action, adminId, targetId, payload }` | any module (moderation, curation, exhibitions cron, users, flags/settings) | `audit` | append one `admin_audit_logs` row, best-effort |
+| `AuditRequestedEvent { action, adminId, targetType, targetId, payload }` | any module (moderation, curation, exhibitions cron, users, flags/settings) | `audit` | append one `admin_audit_logs` row, best-effort |
 
 One generic event (not per-action classes): all 9 audit actions share
 the same no-retry behavior, so per-action classes would be boilerplate
 with no behavioral difference; adding an action never changes the contract.
+Note: `post.retry` is emitted only when triggered by an `ADMIN`; photographer-triggered retries are logged in `job_logs` only.
+
+**Worker Layering (`apps/worker`, `#54`):**
+`apps/worker` follows the same layered rule as `apps/api`: `ImageProcessor` (transport/BullMQ consumer) delegates to `ImageProcessingService` (orchestration/business rules), which calls `FrameRepository` and `JobLogsRepository` (persistence). `ImageProcessor` must not inject repositories directly.
 
 **Failure semantics (best-effort + visibility):** the request succeeds
 first; the listener writes behind it. A listener failure is Pino-logged

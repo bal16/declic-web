@@ -203,22 +203,26 @@ export class ImageProcessorConsumer extends WorkerHost {
 // Single pipeline for all frames — no separate code path.
 ```
 
-> **Locked assumption (v1):** the sketch above is the contract —
-> `new Bun.Image(buffer)` → `.resize({ width, fit: 'contain' })` →
-> `.toFormat('webp', { quality })` → `.toBuffer()`, sRGB output, WebP for
-> all three variants (AVIF lightbox is post-1.0). The implementor adapts
-> only the call signature to the pinned Bun version; no behavior change
-> without a PRD amendment.
+> **Locked assumption (v1):** `ImageProcessor` delegates orchestration to `ImageProcessingService` (`ImageProcessor → ImageProcessingService → FrameRepository / JobLogsRepository`, per `ADR-005` / `#54` — no direct repository injection in `ImageProcessor`). Image transformation uses `new Bun.Image(buffer)` → `.resize({ width, height, fit: 'inside' })` (longest side `400`/`1200`/`2048` px, no upscaling; stores actual resized `width`/`height`) → `.toFormat('webp', { quality })` → `.toBuffer()`, sRGB output, WebP for all three variants (AVIF lightbox is post-1.0). Derivative `url` is built from `S3_PUBLIC_URL` (never internal `S3_ENDPOINT`). EXIF metadata is extracted and GPS tags are stripped before persisting `photo_items.exif_metadata`.
 
 ### 3.3 Database Transactions
 
-**Per-frame transaction (`markFrameReady`):**
+**Per-frame transaction (`markFrameReady` — idempotent upsert):**
 
 ```sql
 BEGIN;
-  UPDATE photo_items SET blurhash = :blurhash, updated_at = now() WHERE id = :photoItemId;
+  UPDATE photo_items
+  SET blurhash = :blurhash, exif_metadata = :exifMetadata, updated_at = now()
+  WHERE id = :photoItemId;
+
   INSERT INTO photo_derivatives (id, photo_item_id, variant, s3_key, url, width, height, size_bytes)
-  VALUES (cuid2, :photoItemId, ...), (cuid2, ...), (cuid2, ...);
+  VALUES (cuid2, :photoItemId, ...), (cuid2, ...), (cuid2, ...)
+  ON CONFLICT (photo_item_id, variant) DO UPDATE SET
+    s3_key = EXCLUDED.s3_key,
+    url = EXCLUDED.url,
+    width = EXCLUDED.width,
+    height = EXCLUDED.height,
+    size_bytes = EXCLUDED.size_bytes;
 COMMIT;
 ```
 
@@ -227,10 +231,15 @@ COMMIT;
 ```sql
 -- executed after each frame commit, with row-level lock on posts
 -- (skips withdrawn works: a concurrent DELETE sets deleted_at, see [withdraw-work](../features/withdraw-work.md) §4)
-SELECT COUNT(*) FROM photo_items WHERE post_id = :postId AND blurhash IS NULL;
--- if 0 and no missing derivatives:
+SELECT COUNT(*) FROM photo_items
+WHERE post_id = :postId
+  AND (
+    blurhash IS NULL
+    OR (SELECT COUNT(*) FROM photo_derivatives WHERE photo_item_id = photo_items.id) < 3
+  );
+-- if 0:
 UPDATE posts SET status = 'PENDING', updated_at = now()
-WHERE id = :postId AND status = 'PROCESSING' AND deleted_at IS NULL;
+WHERE id = :postId AND status IN ('PROCESSING', 'FAILED_PROCESSING') AND deleted_at IS NULL;
 ```
 
 If any frame fails, rollback for that frame only — sibling frames still succeed; post stays `PROCESSING` until retry succeeds.
@@ -245,6 +254,7 @@ If any frame fails, rollback for that frame only — sibling frames still succee
 
 ```typescript
 {
+  jobId: photoItemId, // deterministic deduplication for in-flight & retry jobs
   attempts: 3,
   backoff: { type: 'exponential', delay: 5000 }, // 5s → 25s → 125s
   removeOnComplete: { age: 3600, count: 1000 },
@@ -252,11 +262,13 @@ If any frame fails, rollback for that frame only — sibling frames still succee
 }
 ```
 
-**Failure Handling — after 3 consecutive failures for a single frame (e.g. corrupt image file, backoff 5s → 25s → 125s ≈ 3 min total):**
+**Permanent vs transient errors:** Non-transient errors (`NoSuchKey`, malformed payload, corrupt/unsupported image, withdrawn post) throw BullMQ `UnrecoverableError` to fail fast without wasting retries.
 
-1. Mark the **work** as terminal failure: `UPDATE posts SET status = 'FAILED_PROCESSING', updated_at = now() WHERE id = :postId`. Photographer sees an actionable error state (not an endless spinner).
-2. Error details are logged to an internal log column (`posts.rejection_reason` or a separate `job_logs`/`admin_audit_logs` table).
-3. Dashboard shows **Retry** (re-enqueue only frames with `blurhash IS NULL`) and **Withdraw/Edit title** remains available (see [withdraw-work](../features/withdraw-work.md) §2, [series-upload](../features/series-upload.md) §4). Sibling frames' derivatives remain valid — no need to reprocess the whole series.
+**Failure Handling — after 3 consecutive failures (or `UnrecoverableError`) for a single frame (backoff 5s → 25s → 125s ≈ 3 min total):**
+
+1. Mark the **work** as terminal failure: `UPDATE posts SET status = 'FAILED_PROCESSING', updated_at = now() WHERE id = :postId AND status = 'PROCESSING' AND deleted_at IS NULL`. Photographer sees an actionable error state (not an endless spinner).
+2. Error details are logged to `job_logs` (never overloaded into `posts.rejection_reason`).
+3. `POST /api/posts/:id/retry` (allowed for owning Photographer and `ADMIN`; `ADMIN`-triggered retries also emit `post.retry` to `admin_audit_logs`) resets `posts.status` from `FAILED_PROCESSING` to `PROCESSING` and re-enqueues only incomplete frames using deterministic `jobId = photoItemId`. Sibling frames' derivatives remain valid — no need to reprocess the whole series.
 4. Stuck detector (separate from failure): posts in `PROCESSING` > 10m emit log + metric `posts_stuck_processing` (queue backlog vs genuine failure signal) but do not auto-fail.
 
 > For SERIES, a single failed frame blocks promotion to `PENDING`; other frames' derivatives remain valid — no need to reprocess the whole series.
@@ -292,6 +304,7 @@ Env used by the worker (see `docker-compose.yml`):
 DATABASE_URL=postgres://...@postgres:5432/...
 REDIS_URL=redis://redis:6379
 S3_ENDPOINT=http://minio:9000
+S3_PUBLIC_URL=http://localhost:9000
 S3_ACCESS_KEY=minioadmin
 S3_SECRET_KEY=minioadmin
 S3_BUCKET=declic
