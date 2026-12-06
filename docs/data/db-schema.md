@@ -191,7 +191,7 @@ erDiagram
 
 **Seeds — see `docs/data/seed.ts` (source of truth):**
 
-> Seeds are in `docs/data/seed.ts` (`featureFlagsSeed`, `siteSettingsSeed`, `exhibitionsSeed`) — `ON CONFLICT DO NOTHING` idempotent. Summary table above is the spec; do not duplicate `INSERT` SQL here. Run `bun docs/data/seed.ts`.
+> Seeds are in `packages/db/src/seed.ts` (`usersSeed`, `featureFlagsSeed`, `siteSettingsSeed`, `buildExhibitionsSeed`, delegated from `docs/data/seed.ts`) — `ON CONFLICT DO NOTHING` idempotent. Summary table above is the spec; do not duplicate `INSERT` SQL here. Run `bun run db:seed`.
 
 > `system_settings` **deleted**. No `event_phase` row — phase lives only in `exhibitions.phase`. Flags are in **typed table `feature_flags`**, not `jsonb` KV. `GET /api/feature-flags` (public, `Cache-Control: public, max-age=10, stale-while-revalidate=60`) + `PATCH /api/admin/feature-flags/:key` (admin) replace `GET/PATCH /api/system/settings` (legacy deleted).
 

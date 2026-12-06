@@ -7,6 +7,7 @@
   "scripts": {
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
+    "seed": "bun -e \"import { runSeedCli } from './src/seed'; await runSeedCli();\"",
     "studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

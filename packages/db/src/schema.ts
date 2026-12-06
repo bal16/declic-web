@@ -1,14 +1,17 @@
 import { createId } from '@paralleldrive/cuid2';
-// import { relations } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
+  boolean,
+  check,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
-  boolean,
   timestamp,
   uniqueIndex,
   varchar,
@@ -54,11 +57,15 @@ export const exhibitions = pgTable(
     phase: exhibitionPhaseEnum('phase').notNull().default('DRAFT'),
     posterS3Key: varchar('poster_s3_key', { length: 255 }),
     location: varchar('location', { length: 255 }),
-    startDate: timestamp('start_date').notNull(),
-    endDate: timestamp('end_date').notNull(),
-    createdBy: text('created_by').notNull(), // Foreign key to the user table, for now we will just store the user ID as a string. In the future, we can create a separate table for users and establish a proper foreign key relationship.
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    startDate: timestamp('start_date', { withTimezone: true }).notNull(),
+    endDate: timestamp('end_date', { withTimezone: true }).notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -69,6 +76,10 @@ export const exhibitions = pgTable(
     index('exhibitions_phase_idx').on(t.phase),
     index('exhibitions_slug_idx').on(t.slug),
     index('exhibitions_created_by_idx').on(t.createdBy),
+    check(
+      'exhibitions_end_after_start_check',
+      sql`${t.endDate} > ${t.startDate}`,
+    ),
   ],
 );
 
@@ -80,8 +91,10 @@ export const posts = pgTable(
       .$defaultFn(() => createId()),
     exhibitionId: text('exhibition_id')
       .notNull()
-      .references(() => exhibitions.id),
-    photographerId: text('photographer_id').notNull(), // Foreign key to the user table, for now we will just store the photographer ID as a string. In the future, we can create a separate table for photographers and establish a proper foreign key relationship.
+      .references(() => exhibitions.id, { onDelete: 'restrict' }),
+    photographerId: text('photographer_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
     title: varchar('title', { length: 255 }).notNull(),
     caption: text('caption'),
     type: postTypeEnum('post_type').notNull(),
@@ -90,12 +103,14 @@ export const posts = pgTable(
     displayOrder: varchar('display_order', { length: 255 }),
     likesCount: integer('likes_count').notNull().default(0),
     commentsCount: integer('comments_count').notNull().default(0),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
-    deletedAt: timestamp('deleted_at'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (t) => [
     index('posts_exhibition_id_idx').on(t.exhibitionId),
@@ -105,6 +120,8 @@ export const posts = pgTable(
     index('posts_created_at_idx').on(t.createdAt),
     index('posts_display_order_idx').on(t.displayOrder),
     index('posts_type_idx').on(t.type),
+    index('posts_deleted_at_idx').on(t.deletedAt),
+    index('posts_likes_count_idx').on(t.likesCount),
   ],
 );
 
@@ -116,13 +133,15 @@ export const photoItems = pgTable(
       .$defaultFn(() => createId()),
     postId: text('post_id')
       .notNull()
-      .references(() => posts.id),
+      .references(() => posts.id, { onDelete: 'cascade' }),
     itemOrder: integer('item_order').notNull(),
     originalS3Key: varchar('original_s3_key', { length: 255 }).notNull(),
     blurhash: varchar('blurhash', { length: 255 }),
     exifMetadata: jsonb('exif_metadata'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at')
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
@@ -141,7 +160,7 @@ export const photoDerivatives = pgTable(
       .$defaultFn(() => createId()),
     photoItemId: text('photo_item_id')
       .notNull()
-      .references(() => photoItems.id),
+      .references(() => photoItems.id, { onDelete: 'cascade' }),
     variant: photoVariantEnum('photo_variant').notNull(),
     s3Key: varchar('s3_key', { length: 255 }).notNull(),
     url: text('url').notNull(),
@@ -178,7 +197,9 @@ export const jobLogs = pgTable(
     errorMessage: text('error_message'),
     errorStack: text('error_stack'),
     durationMs: integer('duration_ms'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     index('job_logs_job_id_idx').on(t.jobId),
@@ -218,8 +239,10 @@ export const user = pgTable('user', {
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
   role: varchar('role', { length: 255 }).notNull().default('VIEWER'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at')
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
@@ -230,12 +253,14 @@ export const session = pgTable('session', {
   userId: text('user_id')
     .notNull()
     .references(() => user.id, { onDelete: 'cascade' }),
-  expiresAt: timestamp('expires_at').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   token: text('token').notNull().unique(),
   ipAddress: varchar('ip_address', { length: 255 }),
   userAgent: text('user_agent'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at')
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
@@ -250,13 +275,19 @@ export const account = pgTable('account', {
   providerId: varchar('provider_id', { length: 255 }).notNull(),
   idToken: text('id_token'),
   refreshToken: text('refresh_token'),
-  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at', {
+    withTimezone: true,
+  }),
   scope: text('scope'),
   password: text('password'),
   accessToken: text('access_token'),
-  accessTokenExpiresAt: timestamp('access_token_expires_at'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at')
+  accessTokenExpiresAt: timestamp('access_token_expires_at', {
+    withTimezone: true,
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
@@ -266,9 +297,11 @@ export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
   identifier: varchar('identifier', { length: 255 }).notNull(),
   value: text('value').notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at')
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
@@ -296,6 +329,105 @@ export const adminAuditLogs = pgTable(
     index('admin_audit_logs_target_id_created_at_idx').on(
       t.targetId,
       t.createdAt,
+    ),
+  ],
+);
+
+export const likes = pgTable(
+  'likes',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    postId: text('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.postId] }),
+    index('likes_post_id_idx').on(t.postId),
+  ],
+);
+
+export const comments = pgTable(
+  'comments',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => createId()),
+    postId: text('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    parentId: text('parent_id').references((): AnyPgColumn => comments.id, {
+      onDelete: 'set null',
+    }),
+    content: text('content').notNull(),
+    isHidden: boolean('is_hidden').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('comments_post_id_idx').on(t.postId),
+    index('comments_user_id_idx').on(t.userId),
+    index('comments_parent_id_idx').on(t.parentId),
+    index('comments_post_visible_idx').on(
+      t.postId,
+      t.isHidden,
+      t.deletedAt,
+      t.createdAt,
+    ),
+  ],
+);
+
+export const featureFlags = pgTable('feature_flags', {
+  key: varchar('key', { length: 100 }).primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  description: text('description'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+  updatedBy: text('updated_by').references(() => user.id, {
+    onDelete: 'set null',
+  }),
+});
+
+export const siteSettings = pgTable(
+  'site_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+    siteTitle: varchar('site_title', { length: 255 })
+      .notNull()
+      .default('Déclic'),
+    siteDescription: text('site_description'),
+    maxSeriesSize: integer('max_series_size').notNull().default(10),
+    maintenanceMode: boolean('maintenance_mode').notNull().default(false),
+    contactEmail: varchar('contact_email', { length: 255 }),
+    instagramUrl: varchar('instagram_url', { length: 255 }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    updatedBy: text('updated_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    check('site_settings_singleton_check', sql`${t.id} = 1`),
+    check(
+      'site_settings_max_series_size_check',
+      sql`${t.maxSeriesSize} BETWEEN 1 AND 20`,
     ),
   ],
 );

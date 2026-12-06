@@ -39,6 +39,7 @@
     "sync:docs": "bun scripts/sync-docs-mirrors.ts",
     "db:generate": "bun run --filter @declic/db generate",
     "db:migrate": "bun --env-file=.env run --filter @declic/db migrate",
+    "db:seed": "bun --env-file=.env run --filter @declic/db seed",
     "db:studio": "bun --env-file=.env run --filter @declic/db studio",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",

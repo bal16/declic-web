@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 
-import { photoDerivatives, photoItems, posts } from '@declic/db';
+import { photoDerivatives, photoItems, posts, user } from '@declic/db';
 import { eq, inArray } from 'drizzle-orm';
 
 import { BLUE_FIXTURE, RED_FIXTURE } from '../helpers/fixtures';
@@ -40,6 +40,9 @@ describe('Pipeline e2e', () => {
     }
     for (const id of tracker.posts) {
       await ctx.db.delete(posts).where(eq(posts.id, id));
+    }
+    if (tracker.users.length > 0) {
+      await ctx.db.delete(user).where(inArray(user.id, tracker.users));
     }
     await teardownE2E(ctx);
   });

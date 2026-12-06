@@ -6,16 +6,18 @@ import { IMAGE_JOB_OPTIONS } from '@/common/job-options';
 
 import type { E2EContext } from '../e2e/setup';
 import { waitFor } from '../e2e/setup';
+import { givenUser } from '../factories/post.factory';
 import { fixtureBytes } from './fixtures';
 
 export interface Tracker {
   keys: Set<string>;
   posts: string[];
   items: string[];
+  users: string[];
 }
 
 export function newTracker(): Tracker {
-  return { keys: new Set(), posts: [], items: [] };
+  return { keys: new Set(), posts: [], items: [], users: [] };
 }
 
 export async function givenWork(
@@ -26,11 +28,17 @@ export async function givenWork(
   postId: string;
   items: Array<{ id: string; s3Key: string }>;
 }> {
+  const userId = await givenUser(ctx.db, {
+    id: `it-${createId()}`,
+    name: 'Integration User',
+  });
+  tracker.users.push(userId);
+
   const postId = `it-${createId()}`;
   await ctx.db.insert(posts).values({
     id: postId,
     exhibitionId: 'it-ex',
-    photographerId: 'it-user',
+    photographerId: userId,
     title: 'integration',
     type: frames.length > 1 ? 'SERIES' : 'SINGLE',
     status: 'PROCESSING',

@@ -1,14 +1,30 @@
-import { photoItems, posts, exhibitions } from '@declic/db';
+import { type Db, exhibitions, photoItems, posts, user } from '@declic/db';
 import { createId } from '@paralleldrive/cuid2';
 
 import type { FrameRepository } from '@/image-processing/frame.repository';
 
 import type { PgTestDb } from '../helpers/db';
 
+export async function givenUser(
+  db: PgTestDb | Db,
+  overrides?: { id?: string; name?: string; email?: string },
+): Promise<string> {
+  const id = overrides?.id ?? createId();
+  const row = {
+    id,
+    name: overrides?.name ?? 'Test User',
+    email: overrides?.email ?? `${id}@example.com`,
+  };
+  await ('insert' in db ? db.insert(user).values(row) : Promise.resolve());
+  return id;
+}
+
 export async function givenProcessingPost(
   db: PgTestDb,
   overrides?: { id?: string },
 ): Promise<string> {
+  const userId = await givenUser(db);
+
   const exhibitionId = createId();
   await db.insert(exhibitions).values({
     id: exhibitionId,
@@ -17,14 +33,14 @@ export async function givenProcessingPost(
     phase: 'LIVE',
     startDate: new Date(),
     endDate: new Date(Date.now() + 86400000),
-    createdBy: 'test-user',
+    createdBy: userId,
   });
 
   const postId = overrides?.id ?? `test-${createId()}`;
   await db.insert(posts).values({
     id: postId,
     exhibitionId,
-    photographerId: 'test-user',
+    photographerId: userId,
     title: 'test',
     type: 'SINGLE',
     status: 'PROCESSING',

@@ -242,7 +242,7 @@ Unique: `(post_id, item_order)`. Index: `post_id`.
 
 **Seeds — see `docs/data/seed.ts` (source of truth, idempotent):**
 
-> Seeds are defined in `docs/data/seed.ts` (`featureFlagsSeed`, `siteSettingsSeed`, `exhibitionsSeed`) — `ON CONFLICT (key) DO NOTHING` / `ON CONFLICT (id) DO NOTHING`. PRD keeps only the **summary table** above; do not duplicate `INSERT` SQL here. Run `bun docs/data/seed.ts`.
+> Seeds are defined in `packages/db/src/seed.ts` (`usersSeed`, `featureFlagsSeed`, `siteSettingsSeed`, `buildExhibitionsSeed`, delegated from `docs/data/seed.ts`) — `ON CONFLICT DO NOTHING` idempotent. PRD keeps only the **summary table** above; do not duplicate `INSERT` SQL here. Run `bun run db:seed`.
 
 | Table | Seed keys / values |
 |---|---|
