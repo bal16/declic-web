@@ -2,7 +2,11 @@ import { describe, expect, it } from 'bun:test';
 
 import { newFakeStorage } from '../../test/helpers/storage.doubles';
 import { setupTestEnv } from '../../test/helpers/test-env';
-import { buildDerivativeKey, buildPublicUrl } from './object-storage.service';
+import {
+  StorageObjectNotFoundError,
+  buildDerivativeKey,
+  buildPublicUrl,
+} from './object-storage.service';
 
 setupTestEnv();
 
@@ -39,10 +43,10 @@ describe('ObjectStorageService (fake client)', () => {
     expect(out).toEqual(Buffer.from([9, 9]));
   });
 
-  it('getObject throws on missing keys', async () => {
+  it('getObject throws StorageObjectNotFoundError on missing keys', async () => {
     const { svc } = newFakeStorage(false);
-    await expect(svc.getObject('nope.jpg')).rejects.toThrow(
-      'Object not found in storage: nope.jpg',
+    await expect(svc.getObject('nope.jpg')).rejects.toBeInstanceOf(
+      StorageObjectNotFoundError,
     );
   });
 
@@ -63,7 +67,7 @@ describe('ObjectStorageService (fake client)', () => {
     ]);
     expect(stored).toEqual({
       s3Key: 'derivatives/i/w.webp',
-      url: 'http://127.0.0.1:9000/test-bucket/derivatives/i/w.webp',
+      url: 'http://localhost:9000/test-bucket/derivatives/i/w.webp',
       sizeBytes: 4,
     });
   });

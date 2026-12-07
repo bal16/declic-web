@@ -20,6 +20,7 @@ process.env.DATABASE_URL ??=
   'postgres://declic:declic@127.0.0.1:5432/declic_dev';
 process.env.S3_BUCKET ??= 'declic';
 process.env.S3_ENDPOINT ??= 'http://127.0.0.1:9000';
+process.env.S3_PUBLIC_URL ??= 'http://127.0.0.1:9000';
 process.env.S3_ACCESS_KEY ??= 'minioadmin';
 process.env.S3_SECRET_KEY ??= 'minioadmin';
 process.env.S3_FORCE_PATH_STYLE ??= 'true';

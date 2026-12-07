@@ -29,6 +29,7 @@ describe('Pipeline e2e', () => {
   });
 
   afterAll(async () => {
+    if (!ctx) return;
     await sweepKeys(ctx.s3, [...tracker.keys]);
     if (tracker.items.length > 0) {
       await ctx.db
